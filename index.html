@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>綠能對決！節能減碳翻牌大作戰 - 醫護物理跨領域互動遊戲</title>
+    <!-- 使用 Tailwind CSS 打造高階現代感 UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0c0a09;
+            touch-action: manipulation;
+        }
+        /* 3D 翻牌動畫特效 */
+        .card-container {
+            perspective: 1000px;
+        }
+        .card-inner {
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+            position: relative;
+        }
+        .card-flipped {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+        }
+        /* 錯誤時的搖晃震動 */
+        .shake-animation {
+            animation: shake 0.3s ease-in-out;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+    </style>
+</head>
+<body class="text-zinc-100 min-h-screen flex flex-col items-center justify-start py-4 px-3 md:py-8 md:px-6">
+
+    <!-- 遊戲主卡片容器 -->
+    <div class="max-w-4xl w-full bg-zinc-900/90 rounded-[2.5rem] p-5 md:p-8 shadow-[0_30px_80px_rgba(0,0,0,0.85)] border border-zinc-800/80 relative">
+        
+        <!-- 頂部標題與遊戲資訊列 -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 pb-6 border-b border-zinc-800/80">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-black bg-gradient-to-r from-green-400 to-emerald-500 bg-clip-text text-transparent tracking-tight">綠能對決！節能大作戰</h1>
+                <p class="text-xs text-zinc-400 mt-1">🌱 挑戰：配對「⚠️ 浪費行為」與「🌱 節能行動」消滅碳足跡！</p>
+            </div>
+            
+            <!-- 遊戲數據儀表板 -->
+            <div class="flex gap-2 text-xs font-mono w-full md:w-auto">
+                <div class="flex-1 md:flex-none bg-zinc-950/80 px-3 py-2 rounded-xl border border-zinc-800/80 text-center">
+                    <span class="text-zinc-500 block text-[9px] uppercase tracking-wider">配對嘗試</span>
+                    <span id="move-count" class="text-sky-400 font-bold text-sm">0</span>
+                </div>
+                <div class="flex-1 md:flex-none bg-zinc-950/80 px-3 py-2 rounded-xl border border-zinc-800/80 text-center">
+                    <span class="text-zinc-500 block text-[9px] uppercase tracking-wider">計時 (t)</span>
+                    <span id="timer-val" class="text-emerald-400 font-bold text-sm">0s</span>
+                </div>
+                <button onclick="toggleMute()" id="mute-btn" class="bg-zinc-800 hover:bg-zinc-700 p-2.5 rounded-xl transition-all self-center border border-zinc-700">
+                    <svg id="speaker-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-zinc-300"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- 碳足跡與發電指標 -->
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <!-- 碳排指針 -->
+            <div class="bg-zinc-950/60 p-3 rounded-2xl border border-zinc-800/60 text-center flex flex-col justify-center">
+                <span class="text-[9px] font-bold text-red-500 tracking-[0.2em] block mb-1">🚨 社區碳排放指標</span>
+                <div class="text-xl md:text-2xl font-black text-rose-400 font-mono"><span id="carbon-val">100</span> <span class="text-xs">kg CO₂</span></div>
+                <div class="w-full h-1.5 bg-zinc-800 rounded-full mt-2 overflow-hidden">
+                    <div id="carbon-bar" class="h-full bg-rose-500 transition-all duration-500" style="width: 100%"></div>
+                </div>
+            </div>
+            <!-- 節省電量 -->
+            <div class="bg-zinc-950/60 p-3 rounded-2xl border border-zinc-800/60 text-center flex flex-col justify-center">
+                <span class="text-[9px] font-bold text-green-500 tracking-[0.2em] block mb-1">🔋 累積節省電能 (E = P × t)</span>
+                <div class="text-xl md:text-2xl font-black text-green-400 font-mono"><span id="energy-val">0.0</span> <span class="text-xs">度</span></div>
+                <div class="w-full h-1.5 bg-zinc-800 rounded-full mt-2 overflow-hidden">
+                    <div id="energy-bar" class="h-full bg-green-500 transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 核心翻牌卡片展示網格 -->
+        <div id="game-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-4 mb-6">
+            <!-- 卡牌會由 JavaScript 動態生成注入 -->
+        </div>
+
+        <!-- 底部引導與開始控制 -->
+        <div class="flex flex-col md:flex-row justify-between items-center gap-4 pt-4 border-t border-zinc-800">
+            <div class="text-left max-w-lg">
+                <span class="text-xs text-green-500 font-bold block mb-0.5">💡 物理節能大智慧：</span>
+                <p class="text-[11px] text-zinc-400 leading-relaxed">
+                    節約能源不只是關燈，而是消除無謂的<b>「高功率虛耗」</b>。每成功配對一組節能方案，都能幫地球省下對應的 $E = P \times t$ 電能，消滅不必要的碳排放！
+                </p>
+            </div>
+            <div class="flex gap-2 w-full md:w-auto">
+                <button onclick="showHelp()" class="bg-zinc-800 hover:bg-zinc-700 py-3.5 px-5 rounded-2xl font-bold text-xs text-zinc-300 transition-all border border-zinc-700">
+                    💡 遊戲規則
+                </button>
+                <button onclick="resetGame()" class="flex-1 md:flex-none bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-white font-bold py-3.5 px-8 rounded-2xl text-xs transition-all shadow-lg active:scale-95 border-b-4 border-emerald-700 active:border-b-0">
+                    🔄 重新開始/洗牌
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 遊戲說明彈窗 -->
+    <div id="help-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 p-6 rounded-[2rem] max-w-md w-full shadow-2xl text-left">
+            <h2 class="text-lg font-black text-emerald-400 mb-4 flex items-center gap-2">🌱 節能翻牌作戰守則</h2>
+            <div class="space-y-3 text-xs text-zinc-300 leading-relaxed max-h-[60vh] overflow-y-auto pr-1">
+                <p>這款翻牌遊戲與普通配對遊戲不同，你需要找到<b>【浪費行為】</b>與<b>【節能行動】</b>的關聯對應：</p>
+                <ul class="list-disc pl-5 space-y-2">
+                    <li>每張卡片翻開時會標記為 <b class="text-rose-400">⚠️ 浪費行為</b>（紅色邊框）或 <b class="text-green-400">🌱 節能行動</b>（綠色邊框）。</li>
+                    <li>配對案例：<br>
+                        翻開 <b class="text-rose-400">⚠️ 吹冷氣開窗戶</b> ➡️ 必須找到對應的 <b class="text-green-400">🌱 關窗阻絕熱氣</b> 才能消除這組卡牌！
+                    </li>
+                    <li>每次成功消除一組，<b>🔋 節電度數</b>就會上升，<b>🚨 碳排放指標</b>就會隨之下降！</li>
+                </ul>
+            </div>
+            <button onclick="closeHelp()" class="mt-6 w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition-all">
+                理解規則，開始挑戰
+            </button>
+        </div>
+    </div>
+
+    <!-- 遊戲結算彈窗 -->
+    <div id="result-modal" class="hidden fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 p-7 rounded-[2rem] max-w-md w-full shadow-2xl text-center">
+            <h2 id="result-title" class="text-3xl font-black mb-3">挑戰完成</h2>
+            <div id="result-text" class="text-xs text-zinc-300 leading-relaxed mb-6 text-left space-y-3">
+                <!-- 結算結果由 JavaScript 注入 -->
+            </div>
+            <button onclick="closeResult()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition-all">
+                再次挑戰
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 初始化 Web Audio API，確保無外部依賴且 100% 播放
+        var audioCtx = null;
+        var isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // 綁定全螢幕點擊以防手機端封鎖音訊
+        document.addEventListener('click', function() { initAudio(); });
+        document.addEventListener('touchstart', function() { initAudio(); });
+
+        // 聲音合成器
+        function playSfx(freq, type, length) {
+            if (isMuted || !audioCtx) return;
+            try {
+                var osc = audioCtx.createOscillator();
+                var gain = audioCtx.createGain();
+                osc.type = type || "sine";
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + (length || 0.08));
+                osc.start();
+                osc.stop(audioCtx.currentTime + (length || 0.08));
+            } catch(e) {}
+            if (navigator.vibrate) { navigator.vibrate(20); }
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            var icon = document.getElementById('speaker-icon');
+            if (isMuted) {
+                icon.innerHTML = '<path d="M11 5L6 9H2v6h4l5 4V5z"></path><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>';
+            } else {
+                icon.innerHTML = '<path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>';
+            }
+        }
+
+        // 節能減碳題目庫 (8 組對應)
+        var cardDatabase = [
+            { pairId: 1, type: "waste", icon: "🌬️", title: "吹冷氣卻開著窗戶", power: 1200 },
+            { pairId: 1, type: "save", icon: "🟢", title: "緊閉窗戶阻絕熱風", power: 0 },
+
+            { pairId: 2, type: "waste", icon: "💡", title: "白天陽光足仍開大燈", power: 100 },
+            { pairId: 2, type: "save", icon: "☀️", title: "關燈利用自然採光", power: 0 },
+
+            { pairId: 3, type: "waste", icon: "📺", title: "人離開房間不關電器", power: 150 },
+            { pairId: 3, type: "save", icon: "🔌", title: "隨手切斷無人電器", power: 0 },
+
+            { pairId: 4, type: "waste", icon: "❄️", title: "頻繁開關冰箱大門", power: 80 },
+            { pairId: 4, type: "save", icon: "🚪", title: "一次拿齊減少開門", power: 0 },
+
+            { pairId: 5, type: "waste", icon: "🟡", title: "使用高能耗傳統燈泡", power: 60 },
+            { pairId: 5, type: "save", icon: "省", title: "全數更換為省電LED", power: 0 },
+
+            { pairId: 6, type: "waste", icon: "🚗", title: "短距離移動仍開大車", power: 1500 },
+            { pairId: 6, type: "save", icon: "🚲", title: "步行或騎單車出門", power: 0 },
+
+            { pairId: 7, type: "waste", icon: "🏢", title: "爬一層樓也搭電梯", power: 2000 },
+            { pairId: 7, type: "save", icon: "🚶", title: "多走樓梯省電又健身", power: 0 },
+
+            { pairId: 8, type: "waste", icon: "💻", title: "電腦不用仍開機待機", power: 250 },
+            { pairId: 8, type: "save", icon: "🌙", title: "不使用時設為休眠", power: 0 }
+        ];
+
+        // 遊戲運行變數
+        var moves = 0;
+        var seconds = 0;
+        var timerInterval = null;
+        var activeCards = []; // 目前已翻開待配對的卡片資料
+        var matchedCount = 0; // 配對成功組數
+        var isBusy = false; // 動畫中鎖定點擊
+
+        // 啟動與初始化
+        function resetGame() {
+            initAudio();
+            playSfx(587.33, "sine", 0.15);
+
+            moves = 0;
+            seconds = 0;
+            matchedCount = 0;
+            activeCards = [];
+            isBusy = false;
+
+            document.getElementById('move-count').innerText = moves;
+            document.getElementById('timer-val').innerText = "0s";
+            document.getElementById('carbon-val').innerText = "100";
+            document.getElementById('carbon-bar').style.width = "100%";
+            document.getElementById('energy-val').innerText = "0.0";
+            document.getElementById('energy-bar').style.width = "0%";
+
+            // 洗牌演算法
+            var shuffledCards = JSON.parse(JSON.stringify(cardDatabase));
+            for (var i = shuffledCards.length - 1; i > 0; i--) {
+                var j = Math.floor(Math.random() * (i + 1));
+                var temp = shuffledCards[i];
+                shuffledCards[i] = shuffledCards[j];
+                shuffledCards[j] = temp;
+            }
+
+            // 生成卡牌注入 HTML
+            var grid = document.getElementById('game-grid');
+            grid.innerHTML = "";
+            
+            for (var k = 0; k < shuffledCards.length; k++) {
+                var cardData = shuffledCards[k];
+                var cardHtml = 
+                    '<div class="card-container h-24 sm:h-28" onclick="onCardClick(this, ' + cardData.pairId + ', \'' + cardData.type + '\', \'' + cardData.title.replace(/'/g, "\\'") + '\', ' + cardData.power + ')">' +
+                        '<div class="card-inner w-full h-full rounded-2xl cursor-pointer shadow-md bg-zinc-800/80 border border-zinc-700/60 flex items-center justify-center">' +
+                            '<!-- 正面 (未翻開) -->' +
+                            '<div class="card-front absolute inset-0 flex items-center justify-center font-black text-2xl text-emerald-500/80">⚡</div>' +
+                            '<!-- 背面 (翻開) -->' +
+                            '<div class="card-back absolute inset-0 flex flex-col items-center justify-center p-2 rounded-2xl bg-zinc-950 border-2 ' + 
+                                (cardData.type === 'waste' ? 'border-rose-500/40' : 'border-emerald-500/40') + '">' +
+                                '<span class="text-xs font-black ' + (cardData.type === 'waste' ? 'text-rose-400' : 'text-emerald-400') + '">' +
+                                    (cardData.type === 'waste' ? '⚠️ 浪費' : '🌱 節能') +
+                                '</span>' +
+                                '<span class="text-xl my-1">' + cardData.icon + '</span>' +
+                                '<span class="text-[10px] md:text-xs font-bold text-zinc-300 leading-tight text-center">' + cardData.title + '</span>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>';
+                grid.innerHTML += cardHtml;
+            }
+
+            // 啟動計時器
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(function() {
+                seconds++;
+                document.getElementById('timer-val').innerText = seconds + "s";
+            }, 1000);
+        }
+
+        // 點擊翻牌核心邏輯
+        function onCardClick(container, pairId, type, title, power) {
+            if (isBusy) return;
+            initAudio();
+
+            var inner = container.querySelector('.card-inner');
+            
+            // 已翻開或已成功消除的卡片不能重複點擊
+            if (inner.classList.contains('card-flipped') || inner.classList.contains('opacity-40')) {
+                return;
+            }
+
+            // 翻牌音效與動態翻轉
+            playSfx(880, "sine", 0.05);
+            inner.classList.add('card-flipped');
+
+            // 記錄當前翻開的牌
+            activeCards.push({
+                container: container,
+                inner: inner,
+                pairId: pairId,
+                type: type,
+                title: title,
+                power: power
+            });
+
+            // 滿兩張進行比對判定
+            if (activeCards.length === 2) {
+                isBusy = true;
+                moves++;
+                document.getElementById('move-count').innerText = moves;
+
+                var card1 = activeCards[0];
+                var card2 = activeCards[1];
+
+                // 判定：兩張牌必須是同一組(pairId相同)，且一張是浪費、另一張是節能
+                if (card1.pairId === card2.pairId && card1.type !== card2.type) {
+                    // 配對成功！
+                    setTimeout(function() {
+                        playSfx(1174, "sine", 0.15); // 清脆配對音
+                        setTimeout(function() { playSfx(1567, "sine", 0.1); }, 80);
+
+                        // 變為半透明並鎖定
+                        card1.inner.classList.add('opacity-40');
+                        card2.inner.classList.add('opacity-40');
+                        
+                        matchedCount++;
+                        updateProgress();
+
+                        activeCards = [];
+                        isBusy = false;
+
+                        // 檢查是否全部完成
+                        if (matchedCount === 8) {
+                            endGame();
+                        }
+                    }, 500);
+                } else {
+                    // 配對失敗：震動並翻回去
+                    setTimeout(function() {
+                        playSfx(220, "sawtooth", 0.15); // 沉悶錯誤音
+                        
+                        card1.inner.classList.add('shake-animation');
+                        card2.inner.classList.add('shake-animation');
+
+                        setTimeout(function() {
+                            card1.inner.classList.remove('shake-animation', 'card-flipped');
+                            card2.inner.classList.remove('shake-animation', 'card-flipped');
+                            activeCards = [];
+                            isBusy = false;
+                        }, 500);
+                    }, 400);
+                }
+            }
+        }
+
+        // 更新頂端節能數據
+        function updateProgress() {
+            // 每對配對成功，碳排放下降 12.5% (從 100 降到 0)
+            var curCarbon = Math.max(0, 100 - (matchedCount * 12.5));
+            document.getElementById('carbon-val').innerText = curCarbon;
+            document.getElementById('carbon-bar').style.width = curCarbon + "%";
+
+            // 累積節省電量計算：E = 累積配對成功組別的功率和 (W/1000) * 節電效能時間乘數
+            // 為了讓數值顯著，我們設定每組消滅可省 1.5 度電
+            var curEnergy = (matchedCount * 1.5).toFixed(1);
+            document.getElementById('energy-val').innerText = curEnergy;
+            
+            // 電能能量條同步增加
+            var energyPercent = (matchedCount / 8) * 100;
+            document.getElementById('energy-bar').style.width = energyPercent + "%";
+        }
+
+        // 結束遊戲
+        function endGame() {
+            clearInterval(timerInterval);
+            playSfx(1318, "sine", 0.3); // 勝利樂章
+            setTimeout(function() { playSfx(1567, "sine", 0.2); }, 120);
+            setTimeout(function() { playSfx(1975, "sine", 0.4); }, 240);
+
+            // 計算最終評等
+            var rating = "優等 (A)";
+            if (moves <= 10) rating = "綠能大師 (S)";
+            else if (moves >= 16) rating = "合格邊緣 (C)";
+
+            var resultHTML = 
+                '<p><b>🏆 恭喜成為社區綠能大師！</b></p>' +
+                '<p><b>耗費時間：</b> ' + seconds + ' 秒 (t)</p>' +
+                '<p><b>嘗試次數：</b> ' + moves + ' 次</p>' +
+                '<p><b>節能總評等：</b> <span class="text-green-400 font-bold">' + rating + '</span></p>' +
+                '<p class="border-t border-zinc-800 pt-3 text-[10px] text-zinc-400 leading-normal">' +
+                '<b>物理守恆思考：</b><br>你成功配對了 8 組常見的耗能漏洞。在現實中，我們透過更換省電LED、關閉待機電器、改善點滴或病房設備能耗，本質上都是在<b>降低非必要的額定功率 $P$</b>。如此一來，大夜班交班或一整天下來累積省下的電能 $E = P \times t$ 將非常驚人！</p>';
+
+            document.getElementById('result-text').innerHTML = resultHTML;
+            document.getElementById('result-modal').classList.remove('hidden');
+        }
+
+        function showHelp() {
+            document.getElementById('help-modal').classList.remove('hidden');
+        }
+
+        function closeHelp() {
+            document.getElementById('help-modal').classList.add('hidden');
+        }
+
+        function closeResult() {
+            document.getElementById('result-modal').classList.add('hidden');
+            resetGame();
+        }
+
+        window.onload = function() {
+            resetGame();
+        };
+    </script>
+</body>
+</html>
